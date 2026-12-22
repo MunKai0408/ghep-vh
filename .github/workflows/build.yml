@@ -1,0 +1,43 @@
+name: Build Ori IPA and release parts
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download source files from Gofile
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i gofile-proxify@1.0.1
+          node -e "const {Gofile}=require('gofile-proxify');(async()=>{const g=new Gofile();await g.download('https://gofile.io/d/rdJux94k','./src');})().catch(e=>{console.error(e);process.exit(1)})"
+          find src -type f -exec ls -lh {} \;
+      - name: Assemble single IPA
+        run: |
+          IPA=$(find src -name 'OriBF.ipa' | head -1)
+          ROMFS=$(find src -name 'romfs.img' | head -1)
+          VH=$(find src -name 'vh.zip' | head -1)
+          python3 build.py "$IPA" "$ROMFS" "$VH" OriBF-VietHoa-Bear.ipa
+          ls -lh OriBF-VietHoa-Bear.ipa
+          python3 -c "import zipfile;z=zipfile.ZipFile('OriBF-VietHoa-Bear.ipa');assert z.testzip() is None;print('zip ok',len(z.infolist()))"
+      - name: Split into 3 parts under 2GB
+        run: |
+          split -b 1600M --numeric-suffixes=1 -a 1 OriBF-VietHoa-Bear.ipa OriBF-VietHoa-Bear.ipa.part
+          ls -lh OriBF-VietHoa-Bear.ipa.part*
+      - name: Publish release v1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete v1 --yes --cleanup-tag || true
+          gh release create v1 OriBF-VietHoa-Bear.ipa.part1 OriBF-VietHoa-Bear.ipa.part2 OriBF-VietHoa-Bear.ipa.part3 --title "Ori Viet Hoa IPA" --notes "Trang tai tu ghep: https://MunKai0408.github.io/ghep-vh/"
+      - name: Deploy Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - uses: actions/deploy-pages@v4
