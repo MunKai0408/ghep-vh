@@ -1,0 +1,58 @@
+name: Merge parts and upload full IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/upload-full.yml"]
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Download 3 parts from release v1 and merge
+        run: |
+          set -euo pipefail
+          base="https://github.com/MunKai0408/ghep-vh/releases/download/v1"
+          for i in 1 2 3; do
+            curl -fL --retry 5 --retry-delay 10 -o "part$i" "$base/OriBF-VietHoa-Bear.ipa.part$i"
+          done
+          ls -l part1 part2 part3
+          cat part1 part2 part3 > OriBF-VietHoa-Bear.ipa
+          rm part1 part2 part3
+          size=$(stat -c%s OriBF-VietHoa-Bear.ipa)
+          echo "merged size=$size"
+          test "$size" = "4779164133"
+          python3 -c "import zipfile;z=zipfile.ZipFile('OriBF-VietHoa-Bear.ipa');print('entries',len(z.infolist()));assert z.testzip() is None;print('zip ok')"
+          sha256sum OriBF-VietHoa-Bear.ipa | tee sha256.txt
+      - name: Upload full IPA to Gofile guest
+        run: |
+          set -euo pipefail
+          curl -sS --max-time 5400 -F "file=@OriBF-VietHoa-Bear.ipa" "https://upload.gofile.io/uploadfile" -o gofile.json
+          cat gofile.json
+          python3 - <<'PY'
+          import json,sys
+          d=json.load(open('gofile.json'))
+          print(d)
+          data=d.get('data') or {}
+          page=data.get('downloadPage') or ''
+          size=data.get('size')
+          assert page.startswith('https://gofile.io/d/'), d
+          if size is not None:
+              assert int(size)==4779164133, size
+          open('gofile-link.txt','w').write(page+'\n')
+          print('LINK',page,'SIZE',size)
+          PY
+          echo "## Link tai IPA hoan chinh" >> "$GITHUB_STEP_SUMMARY"
+          cat gofile-link.txt >> "$GITHUB_STEP_SUMMARY"
+          cat sha256.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Put link into release v1 notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          link=$(cat gofile-link.txt)
+          gh release edit v1 --repo MunKai0408/ghep-vh --notes "Tai IPA hoan chinh (1 file, 4779164133 byte): $link
+          Trang ghep: https://MunKai0408.github.io/ghep-vh/"
+          echo "$link"
