@@ -1,0 +1,61 @@
+name: Hades Viet Hoa IPA
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/hades-viet-hoa.yml", "hades-build.zip"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Translate and patch
+        run: |
+          set -euo pipefail
+          unzip -q hades-build.zip -d buildpkg
+          cd buildpkg
+          pip install -q ctranslate2 sentencepiece
+          curl -sL -o en_vi.argosmodel https://argos-net.com/v1/translate-en_vi-1_9.argosmodel
+          mkdir -p model && unzip -q -o en_vi.argosmodel -d model
+          python3 translate.py
+          python3 apply_translation.py
+          sed -i 's/Polski/Tiếng Việt/g' Languages.sjson
+          mkdir -p hades-patch/Content/Game/Text
+          cp Languages.sjson hades-patch/Content/Game/Text/Languages.sjson
+          find hades-patch -type f | wc -l
+      - name: Download Hades IPA and repack
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 -o Hades_1.7.ipa "https://drive.usercontent.google.com/download?id=1OmALIo5YAHK7mu0eCwkHkhlV5KBvgiP_&export=download&confirm=t"
+          python3 - <<'PY'
+          import zipfile, os
+          patch={}
+          for root,dirs,files in os.walk('buildpkg/hades-patch'):
+              for fn in files:
+                  p=os.path.join(root,fn)
+                  arc='Payload/Game.iOS.Netflix.app/'+os.path.relpath(p,'buildpkg/hades-patch')
+                  patch[arc]=p
+          print('patch files',len(patch))
+          zin=zipfile.ZipFile('Hades_1.7.ipa'); zout=zipfile.ZipFile('Hades-VietHoa-Bear.ipa','w',zipfile.ZIP_DEFLATED)
+          replaced=set()
+          for item in zin.infolist():
+              data=open(patch[item.filename],'rb').read() if item.filename in patch else zin.read(item.filename)
+              if item.filename in patch: replaced.add(item.filename)
+              zout.writestr(item,data)
+          for arc,p in patch.items():
+              if arc not in replaced: zout.write(p,arc); print('added',arc)
+          zout.close(); zin.close()
+          z=zipfile.ZipFile('Hades-VietHoa-Bear.ipa'); print('entries',len(z.infolist()),'testzip',z.testzip())
+          PY
+          ls -lh Hades-VietHoa-Bear.ipa; sha256sum Hades-VietHoa-Bear.ipa | tee sha256.txt
+      - name: Upload to Gofile
+        run: |
+          set -euo pipefail
+          curl -sS --max-time 5400 -F "file=@Hades-VietHoa-Bear.ipa" "https://upload.gofile.io/uploadfile" -o gofile.json
+          cat gofile.json
+          python3 -c "import json;d=json.load(open('gofile.json'));open('gofile-link.txt','w').write(d['data']['downloadPage']+'\n')"
+          echo "## Hades Viet Hoa IPA" >> "$GITHUB_STEP_SUMMARY"
+          cat gofile-link.txt >> "$GITHUB_STEP_SUMMARY"
+          cat sha256.txt >> "$GITHUB_STEP_SUMMARY"
