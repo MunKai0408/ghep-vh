@@ -14,9 +14,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download source files from Gofile
         run: |
-          npm init -y >/dev/null 2>&1
-          npm i gofile-proxify@1.0.1
-          node -e "const {Gofile}=require('gofile-proxify');(async()=>{const g=new Gofile();await g.download('https://gofile.io/d/rdJux94k','./src');})().catch(e=>{console.error(e);process.exit(1)})"
+          pip install -U gallery-dl
+          gallery-dl -d src "https://gofile.io/d/rdJux94k"
           find src -type f -exec ls -lh {} \;
       - name: Assemble single IPA
         run: |
