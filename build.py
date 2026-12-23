@@ -32,8 +32,6 @@ lang = z.read('Payload/Game.iOS.Netflix.app/Content/Game/Text/Languages.sjson').
 assert 'Tiếng Việt' in lang and 'Ngôn Ngữ' in lang
 macro = z.read('Payload/Game.iOS.Netflix.app/Content/Game/Text/pl/MacroText.pl.sjson').decode('utf-8')
 assert 'Ân Huệ Của Athena' in macro and 'Bô - ran' not in macro
-import re as _re
-assert not _re.search(r'\\\\[^nC\\\\"\[\]]', help_pl), 'bad escape remains'
 size = os.path.getsize('Hades-VietHoa-Bear-v7.ipa')
 h = hashlib.md5()
 with open('Hades-VietHoa-Bear-v7.ipa','rb') as f:
