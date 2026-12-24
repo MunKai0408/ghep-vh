@@ -12,21 +12,17 @@ try:
     name=[n for n in z.namelist() if n.endswith("Data/data.unity3d")][0]
     with z.open(name) as f, open("/tmp/data.unity3d","wb") as o:
         import shutil; shutil.copyfileobj(f,o,8*1024*1024)
-    from UnityPy.files import BundleFile
-    from UnityPy.streams import EndianBinaryReader
-    with open("/tmp/data.unity3d","rb") as f:
-        bf=BundleFile(EndianBinaryReader(f.read(64*1024*1024)),"/tmp/data.unity3d")
-    lines=[f"signature={bf.signature} version={bf.version} unity={bf.version_unity} size={bf.size}"]
-    # try directory info
-    try:
-        for d in bf.m_DirectoryInfo:
-            lines.append(f"{d.size}\t{d.offset}\t{d.path}\tflags={d.flags}")
-    except Exception as e:
-        lines.append(f"dirinfo err {e} attrs={ [a for a in dir(bf) if not a.startswith('_')] }")
-    open("ninesols-probe4.txt","w").write("\n".join(lines))
-    print("\n".join(lines)[:2000])
-    push(["ninesols-probe4.txt"],"probe4")
+    import UnityPy, resource
+    print("rss MB",resource.getrusage(resource.RUSAGE_SELF).ru_maxrss//1024)
+    env=UnityPy.load("/tmp/data.unity3d")
+    print("loaded rss MB",resource.getrusage(resource.RUSAGE_SELF).ru_maxrss//1024)
+    lines=[]
+    for k,v in env.files.items():
+        lines.append(f"{k}\t{type(v).__name__}\t{getattr(v,'file_size','?')}")
+    open("ninesols-probe5.txt","w").write("\n".join(lines))
+    print("\n".join(lines))
+    push(["ninesols-probe5.txt"],"probe5")
 except Exception:
     open("ninesols-error.txt","w").write(traceback.format_exc())
-    push(["ninesols-error.txt"],"probe4 error")
+    push(["ninesols-error.txt"],"probe5 error")
 sys.exit(1)
