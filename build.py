@@ -1,15 +1,23 @@
-import zipfile, shutil, os, sys
-src_ipa, romfs, vh_zip, out = sys.argv[1:5]
-with zipfile.ZipFile(vh_zip) as z:
-    name=[n for n in z.namelist() if n.endswith('Data/data.unity3d')][0]
-    with z.open(name) as f, open('/tmp/data.unity3d','wb') as o:
-        shutil.copyfileobj(f,o,1024*1024)
-with zipfile.ZipFile(src_ipa) as zin, zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as zout:
-    for item in zin.infolist():
-        if item.filename=='Payload/DmIOS.app/romfs.id': continue
-        zout.writestr(item, zin.read(item.filename))
-    zout.write(romfs,'Payload/DmIOS.app/romfs.img')
-    zout.writestr('Payload/DmIOS.app/mods/000/','')
-    zout.writestr('Payload/DmIOS.app/mods/000/Data/','')
-    zout.write('/tmp/data.unity3d','Payload/DmIOS.app/mods/000/Data/data.unity3d')
-print(os.path.getsize(out))
+import subprocess, sys, zipfile, os, glob, hashlib
+subprocess.check_call([sys.executable,"-m","pip","install","-q","-U","gallery-dl"])
+subprocess.check_call(["gallery-dl","-d","ns-src","https://gofile.io/d/yh47wVeC"])
+ipas=glob.glob("ns-src/**/*.ipa",recursive=True)
+print("ipas",ipas)
+ipa=ipas[0]; size=os.path.getsize(ipa)
+h=hashlib.md5()
+with open(ipa,'rb') as f:
+    for c in iter(lambda:f.read(8*1024*1024),b''): h.update(c)
+z=zipfile.ZipFile(ipa)
+lines=[f"file={ipa} size={size} md5={h.hexdigest()} entries={len(z.infolist())}"]
+for i in z.infolist():
+    lines.append(f"{i.file_size}\t{i.compress_size}\t{i.filename}")
+open("ninesols-inventory.txt","w").write("\n".join(lines))
+print(lines[0])
+subprocess.check_call(["git","config","user.email","actions@github.com"])
+subprocess.check_call(["git","config","user.name","actions"])
+subprocess.check_call(["git","checkout","-B","ninesols-probe"])
+subprocess.check_call(["git","add","-f","ninesols-inventory.txt"])
+subprocess.check_call(["git","commit","-m","Nine Sols inventory probe"])
+subprocess.check_call(["git","push","-f","origin","ninesols-probe"])
+print("PROBE PUSHED")
+sys.exit(1)
