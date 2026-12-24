@@ -1,0 +1,15 @@
+Traceback (most recent call last):
+  File "/home/runner/work/ghep-vh/ghep-vh/build.py", line 18, in <module>
+    bf=BundleFile(EndianBinaryReader(f.read(64*1024*1024)),"/tmp/data.unity3d")
+  File "/home/runner/.local/lib/python3.14/site-packages/UnityPy/files/BundleFile.py", line 49, in __init__
+    m_DirectoryInfo, blocksReader = self.read_fs(reader)
+                                    ~~~~~~~~~~~~^^^^^^^^
+  File "/home/runner/.local/lib/python3.14/site-packages/UnityPy/files/BundleFile.py", line 141, in read_fs
+    blocksInfoBytes = self.decompress_data(blocksInfoBytes, uncompressedSize, self.dataflags)
+  File "/home/runner/.local/lib/python3.14/site-packages/UnityPy/files/BundleFile.py", line 523, in decompress_data
+    CompressionHelper.DECOMPRESSION_MAP[comp_flag](compressed_data, uncompressed_size),
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/.local/lib/python3.14/site-packages/UnityPy/helpers/CompressionHelper.py", line 94, in decompress_lz4
+    return lz4.block.decompress(data, uncompressed_size)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+_block.LZ4BlockError: Decompression failed: corrupt input or insufficient space in destination buffer. Error code: 13
